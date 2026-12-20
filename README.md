@@ -77,6 +77,26 @@ and OpenTAKServer alike.
 > **Attaching a package to a mission distributes it to everyone subscribed to that mission,**
 > not only to your own devices. Pick the mission deliberately.
 
+If the named mission does not exist, it is created. **Set `mission_group` when you do.**
+TAK Server gives a new mission the groups of whoever created it, so a mission created with
+an admin certificate lands in `__ANON__` — visible to every user on the server, and
+*invisible* to clients that are only in a named group. The mission simply will not appear
+in ATAK's Data Sync list, with no error anywhere.
+
+```toml
+[[publish]]
+type           = "marti"
+url            = "https://takserver.example.com:8443"
+cert           = "certs/client.pem"
+key            = "certs/client.key"
+key_password   = "atakatak"
+mission        = "GhostMaps"
+mission_group  = "My Team"      # omit only if __ANON__ is genuinely what you want
+```
+
+Note the TAK API parameter is the singular `group`; a plural `groups` is accepted and then
+silently ignored, which looks identical to success.
+
 ## Selecting layers
 
 Patterns use normal glob semantics: `*` stops at `/`, `**` spans zero or more whole path

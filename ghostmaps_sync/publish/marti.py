@@ -37,6 +37,8 @@ class MartiPublisher:
         ca: str | None = None,
         token: str | None = None,
         mission: str | None = None,
+        mission_group: str | None = None,
+        mission_description: str = "",
         creator_uid: str = "ghostmaps-sync",
         verify: bool = True,
     ) -> None:
@@ -47,7 +49,10 @@ class MartiPublisher:
         self.ca = ca
         self.token = token
         self.mission = mission
+        self.mission_group = mission_group
+        self.mission_description = mission_description
         self.creator_uid = creator_uid
+        self._mission_ready = False
         self.verify = verify
 
     def _ssl_context(self) -> ssl.SSLContext:
@@ -105,6 +110,36 @@ class MartiPublisher:
                 return False
             raise
 
+    def _ensure_mission(self) -> None:
+        """Create the mission if it is absent, in the right group.
+
+        TAK Server assigns a new mission the groups of whoever created it, so
+        a mission made with an admin cert lands in __ANON__ and is invisible
+        to clients in a named group. The singular 'group' query parameter
+        overrides that; the plural 'groups' is silently ignored.
+        """
+        if not self.mission or self._mission_ready:
+            return
+        name = urllib.parse.quote(self.mission)
+        try:
+            self._send("GET", f"/Marti/api/missions/{name}")
+            self._mission_ready = True
+            return
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (403, 404):
+                raise
+        params = {
+            "creatorUid": self.creator_uid,
+            "tool": "public",
+            "defaultRole": "MISSION_SUBSCRIBER",
+        }
+        if self.mission_description:
+            params["description"] = self.mission_description
+        if self.mission_group:
+            params["group"] = self.mission_group
+        self._send("PUT", f"/Marti/api/missions/{name}?{urllib.parse.urlencode(params)}")
+        self._mission_ready = True
+
     @staticmethod
     def _multipart(filename: str, data: bytes) -> bytes:
         head = (
@@ -123,6 +158,7 @@ class MartiPublisher:
             target = f"mission {self.mission}" if self.mission else "sync store"
             return f"[dry-run] would upload {filename} ({len(data)} bytes, sha256 {digest[:12]}…) to {self.url} {target}"
 
+        self._ensure_mission()
         already = self._exists(digest)
         if not already:
             query = f"?hash={digest}&filename={urllib.parse.quote(filename)}&creatorUid={self.creator_uid}"
