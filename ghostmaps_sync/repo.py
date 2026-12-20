@@ -21,7 +21,7 @@ from dataclasses import dataclass
 
 API = "https://api.github.com"
 RAW = "https://raw.githubusercontent.com"
-UA = "ghostmaps-sync/0.1 (+https://github.com/Chicago-Offline/ghostmaps-sync)"
+UA = "ghostmaps-sync/0.1 (+https://github.com/emuehlstein/ghostmaps-sync)"
 
 
 class RepoError(RuntimeError):

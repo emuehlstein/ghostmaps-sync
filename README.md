@@ -25,7 +25,7 @@ produces standard data packages, and works with any ATAK version.
 ## Install
 
 ```sh
-git clone https://github.com/Chicago-Offline/ghostmaps-sync
+git clone https://github.com/emuehlstein/ghostmaps-sync
 cd ghostmaps-sync
 pip install -e .        # or just run: python3 -m ghostmaps_sync
 ```
