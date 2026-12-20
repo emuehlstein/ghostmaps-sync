@@ -63,9 +63,10 @@ path = "./out"
 # NOTE: attaching to a mission distributes these layers to everyone subscribed
 # to that mission, not only to your own devices. Choose the mission knowingly.
 # [[publish]]
-# type    = "marti"
-# url     = "https://tak.example.org:8443"
-# cert    = "~/certs/user.pem"
-# key     = "~/certs/user.key"
-# ca      = "~/certs/ca.pem"
-# mission = "ghostmaps"
+# type         = "marti"
+# url          = "https://tak.example.org:8443"
+# cert         = "~/certs/user.pem"
+# key          = "~/certs/user.key"
+# key_password = "atakatak"   # TAK client keys are usually passphrase-protected
+# ca           = "~/certs/ca.pem"
+# mission      = "ghostmaps"

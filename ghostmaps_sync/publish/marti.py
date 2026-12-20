@@ -19,6 +19,7 @@ import json
 import ssl
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 BOUNDARY = "----ghostmaps-sync-boundary"
 
@@ -31,6 +32,7 @@ class MartiPublisher:
         url: str,
         cert: str | None = None,
         key: str | None = None,
+        key_password: str | None = None,
         ca: str | None = None,
         token: str | None = None,
         mission: str | None = None,
@@ -40,6 +42,7 @@ class MartiPublisher:
         self.url = url.rstrip("/")
         self.cert = cert
         self.key = key
+        self.key_password = key_password
         self.ca = ca
         self.token = token
         self.mission = mission
@@ -52,7 +55,14 @@ class MartiPublisher:
             ctx.check_hostname = False
             ctx.verify_mode = ssl.CERT_NONE
         if self.cert:
-            ctx.load_cert_chain(certfile=self.cert, keyfile=self.key or self.cert)
+            # TAK client keys are routinely passphrase-protected. Without an
+            # explicit password ssl prompts on the terminal, which hangs any
+            # unattended run under cron or systemd.
+            ctx.load_cert_chain(
+                certfile=str(Path(self.cert).expanduser()),
+                keyfile=str(Path(self.key or self.cert).expanduser()),
+                password=self.key_password,
+            )
         return ctx
 
     def _send(self, method: str, path: str, body: bytes | None = None, content_type: str | None = None) -> bytes:

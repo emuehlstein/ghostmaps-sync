@@ -104,8 +104,14 @@ Two things worth knowing about the upstream repo:
 
 Every run pins to one commit, then verifies each downloaded file against the git blob SHA-1
 the tree API reported. A file that changes mid-run fails the check rather than landing
-silently in a package. Builds are deterministic: identical inputs produce byte-identical
-zips, and each package's UID is derived from its name so ATAK *replaces* the previous copy
+silently in a package.
+
+Builds are reproducible: timestamps are pinned and entries sorted, so identical inputs
+produce byte-identical zips on a given machine. Output can still differ by a few bytes
+across platforms, because zlib's compressed stream is not identical between versions —
+compare content, not file size, when checking two hosts against each other.
+
+Each package's UID is derived from its name, so ATAK *replaces* the previous copy on refresh
 instead of accumulating duplicates.
 
 ## Scheduling
