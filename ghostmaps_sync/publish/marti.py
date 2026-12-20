@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import ssl
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -75,6 +76,21 @@ class MartiPublisher:
         with urllib.request.urlopen(req, timeout=300, context=self._ssl_context()) as resp:
             return resp.read()
 
+    def _exists(self, digest: str) -> bool:
+        """True when the sync store already holds this exact content.
+
+        TAK Server does not deduplicate uploads: posting the same bytes twice
+        leaves two rows with an identical hash, and ATAK then offers the user
+        the same package twice. Checking first keeps repeat runs clean.
+        """
+        try:
+            self._send("GET", f"/Marti/sync/missionquery?hash={digest}")
+            return True
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                return False
+            raise
+
     @staticmethod
     def _multipart(filename: str, data: bytes) -> bytes:
         head = (
@@ -93,14 +109,16 @@ class MartiPublisher:
             target = f"mission {self.mission}" if self.mission else "sync store"
             return f"[dry-run] would upload {filename} ({len(data)} bytes, sha256 {digest[:12]}…) to {self.url} {target}"
 
-        query = f"?hash={digest}&filename={urllib.parse.quote(filename)}&creatorUid={self.creator_uid}"
-        self._send(
-            "POST",
-            f"/Marti/sync/missionupload{query}",
-            self._multipart(filename, data),
-            f"multipart/form-data; boundary={BOUNDARY}",
-        )
-        self._send("PUT", f"/Marti/api/sync/metadata/{digest}/tool", b"public", "text/plain")
+        already = self._exists(digest)
+        if not already:
+            query = f"?hash={digest}&filename={urllib.parse.quote(filename)}&creatorUid={self.creator_uid}"
+            self._send(
+                "POST",
+                f"/Marti/sync/missionupload{query}",
+                self._multipart(filename, data),
+                f"multipart/form-data; boundary={BOUNDARY}",
+            )
+            self._send("PUT", f"/Marti/api/sync/metadata/{digest}/tool", b"public", "text/plain")
 
         where = "sync store"
         if self.mission:
@@ -111,4 +129,5 @@ class MartiPublisher:
                 "application/json",
             )
             where = f"mission {self.mission}"
-        return f"uploaded {filename} ({len(data)} bytes) to {self.url} {where}"
+        verb = "already in" if already else "uploaded to"
+        return f"{filename} ({len(data)} bytes) {verb} {self.url} {where}"
