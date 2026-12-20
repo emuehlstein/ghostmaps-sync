@@ -1,0 +1,104 @@
+"""Publish to a TAK Server / OpenTAKServer sync store over the Marti API.
+
+Uses the same endpoints ATAK itself uses, so this works against official TAK
+Server and OpenTAKServer without touching either one's database:
+
+  POST /Marti/sync/missionupload?hash=<sha256>&filename=<name>&creatorUid=<uid>
+  PUT  /Marti/api/sync/metadata/<sha256>/tool        body: "public"
+
+and, when a mission is configured:
+
+  PUT  /Marti/api/missions/<mission>/contents        body: {"hashes": ["<sha256>"]}
+
+Auth is either a TAK client certificate (cert + key PEM) or a bearer token.
+"""
+
+from __future__ import annotations
+
+import json
+import ssl
+import urllib.parse
+import urllib.request
+
+BOUNDARY = "----ghostmaps-sync-boundary"
+
+
+class MartiPublisher:
+    kind = "marti"
+
+    def __init__(
+        self,
+        url: str,
+        cert: str | None = None,
+        key: str | None = None,
+        ca: str | None = None,
+        token: str | None = None,
+        mission: str | None = None,
+        creator_uid: str = "ghostmaps-sync",
+        verify: bool = True,
+    ) -> None:
+        self.url = url.rstrip("/")
+        self.cert = cert
+        self.key = key
+        self.ca = ca
+        self.token = token
+        self.mission = mission
+        self.creator_uid = creator_uid
+        self.verify = verify
+
+    def _ssl_context(self) -> ssl.SSLContext:
+        ctx = ssl.create_default_context(cafile=self.ca) if self.ca else ssl.create_default_context()
+        if not self.verify:
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+        if self.cert:
+            ctx.load_cert_chain(certfile=self.cert, keyfile=self.key or self.cert)
+        return ctx
+
+    def _send(self, method: str, path: str, body: bytes | None = None, content_type: str | None = None) -> bytes:
+        req = urllib.request.Request(f"{self.url}{path}", data=body, method=method)
+        req.add_header("User-Agent", "ghostmaps-sync/0.1")
+        if content_type:
+            req.add_header("Content-Type", content_type)
+        if self.token:
+            req.add_header("Authorization", f"Bearer {self.token}")
+        with urllib.request.urlopen(req, timeout=300, context=self._ssl_context()) as resp:
+            return resp.read()
+
+    @staticmethod
+    def _multipart(filename: str, data: bytes) -> bytes:
+        head = (
+            f"--{BOUNDARY}\r\n"
+            f'Content-Disposition: form-data; name="assetfile"; filename="{filename}"\r\n'
+            f"Content-Type: application/x-zip-compressed\r\n\r\n"
+        ).encode()
+        tail = f"\r\n--{BOUNDARY}--\r\n".encode()
+        return head + data + tail
+
+    def publish(self, filename: str, data: bytes, dry_run: bool = False) -> str:
+        from ..package import sha256
+
+        digest = sha256(data)
+        if dry_run:
+            target = f"mission {self.mission}" if self.mission else "sync store"
+            return f"[dry-run] would upload {filename} ({len(data)} bytes, sha256 {digest[:12]}…) to {self.url} {target}"
+
+        query = f"?hash={digest}&filename={urllib.parse.quote(filename)}&creatorUid={self.creator_uid}"
+        self._send(
+            "POST",
+            f"/Marti/sync/missionupload{query}",
+            self._multipart(filename, data),
+            f"multipart/form-data; boundary={BOUNDARY}",
+        )
+        self._send("PUT", f"/Marti/api/sync/metadata/{digest}/tool", b"public", "text/plain")
+
+        where = "sync store"
+        if self.mission:
+            self._send(
+                "PUT",
+                f"/Marti/api/missions/{urllib.parse.quote(self.mission)}/contents",
+                json.dumps({"hashes": [digest]}).encode(),
+                "application/json",
+            )
+            where = f"mission {self.mission}"
+        return f"uploaded {filename} ({len(data)} bytes) to {self.url} {where}"

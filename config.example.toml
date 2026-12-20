@@ -1,0 +1,71 @@
+# ghostmaps-sync configuration
+#
+# Copy to config.toml and edit. Every section has a working default except
+# [[package]], which you must define at least one of.
+
+[source]
+owner  = "s2underground"
+repo   = "GhostMaps"
+branch = "main"
+
+out_dir    = "./out"
+state_file = "./state.json"
+
+
+# ---------------------------------------------------------------------------
+# Packages: each [[package]] becomes one TAK data package (.zip).
+#
+# Keep them small and topical. A single 158 MB package containing the entire
+# upstream repo will time out on a phone over a cell link; several focused
+# packages let people subscribe to only what they need.
+#
+# Patterns are fnmatch against the full upstream path.
+# ---------------------------------------------------------------------------
+
+[[package]]
+name    = "GhostMaps Global COG"
+include = ["Global Centers of Gravity/**/*.kmz"]
+
+[[package]]
+name    = "GhostMaps CIP 30-Day"
+include = ["ArcGIS Data for ATAK (KMZs)/Common Intelligence Picture/30-Day Pulls/*.kmz"]
+
+[[package]]
+name    = "GhostMaps Border Crisis"
+include = ["ArcGIS Data for ATAK (KMZs)/Border Crisis Map/**/*.kmz"]
+
+# The full Common Intelligence Picture master export is ~3.4 MB per file and
+# there is one per day. Pull only the newest unless you want the whole history.
+# [[package]]
+# name    = "GhostMaps CIP Master"
+# include = ["ArcGIS Data for ATAK (KMZs)/Common Intelligence Picture/Master Database/*.kmz"]
+
+
+# ---------------------------------------------------------------------------
+# Publishers: every package goes to every publisher. Omit this section
+# entirely and packages are just written to out_dir.
+# ---------------------------------------------------------------------------
+
+# Write the .zip locally, then import it by hand or sync it however you like.
+[[publish]]
+type = "file"
+path = "./out"
+
+# Push payload files straight to a tethered device's ATAK overlay folder.
+# [[publish]]
+# type       = "adb"
+# serial     = "ABCD1234"              # omit to use the only connected device
+# remote_dir = "/sdcard/atak/overlays"
+
+# Upload to a TAK Server or OpenTAKServer sync store, optionally attaching the
+# package to a mission so subscribed devices pull it automatically.
+#
+# NOTE: attaching to a mission distributes these layers to everyone subscribed
+# to that mission, not only to your own devices. Choose the mission knowingly.
+# [[publish]]
+# type    = "marti"
+# url     = "https://tak.example.org:8443"
+# cert    = "~/certs/user.pem"
+# key     = "~/certs/user.key"
+# ca      = "~/certs/ca.pem"
+# mission = "ghostmaps"

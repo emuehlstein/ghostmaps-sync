@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ghostmaps-sync"
+version = "0.1.0"
+description = "Mirror S2 Underground GhostMaps (or any KMZ repo) into TAK data packages and keep ATAK devices current."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+keywords = ["atak", "tak", "kmz", "ghostmaps", "datasync", "mission-package"]
+classifiers = [
+  "Programming Language :: Python :: 3 :: Only",
+  "License :: OSI Approved :: MIT License",
+  "Topic :: Scientific/Engineering :: GIS",
+]
+dependencies = []
+
+[project.scripts]
+ghostmaps-sync = "ghostmaps_sync.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["ghostmaps_sync*"]
