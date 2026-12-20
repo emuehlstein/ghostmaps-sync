@@ -56,14 +56,28 @@ class MartiPublisher:
             ctx.check_hostname = False
             ctx.verify_mode = ssl.CERT_NONE
         if self.cert:
+            certfile = Path(self.cert).expanduser()
+            keyfile = Path(self.key or self.cert).expanduser()
+            # A bare OSError from load_cert_chain reads "[Errno 2] No such file
+            # or directory" with no path, which is close to useless when two
+            # files are involved. Say which one is missing.
+            for label, p in (("cert", certfile), ("key", keyfile)):
+                if not p.is_file():
+                    raise FileNotFoundError(f"{label} file not found: {p}")
             # TAK client keys are routinely passphrase-protected. Without an
             # explicit password ssl prompts on the terminal, which hangs any
             # unattended run under cron or systemd.
-            ctx.load_cert_chain(
-                certfile=str(Path(self.cert).expanduser()),
-                keyfile=str(Path(self.key or self.cert).expanduser()),
-                password=self.key_password,
-            )
+            try:
+                ctx.load_cert_chain(
+                    certfile=str(certfile),
+                    keyfile=str(keyfile),
+                    password=self.key_password,
+                )
+            except ssl.SSLError as exc:
+                raise ssl.SSLError(
+                    f"could not load cert {certfile} with key {keyfile} "
+                    f"(wrong key_password, or key does not match cert): {exc}"
+                ) from exc
         return ctx
 
     def _send(self, method: str, path: str, body: bytes | None = None, content_type: str | None = None) -> bytes:
